@@ -12,6 +12,7 @@ This repository contains only the skill package. It does not contain cluster cre
 - Support Slurm, PBS/Torque, and LSF without assuming a scheduler from the hostname.
 - Probe CPU/GPU resources through lightweight scheduler commands.
 - Handle shared-account HPC environments where several members use one login account.
+- Download external resources locally first, then upload them to HPC systems that may not have internet access.
 - Separate preparation from submission: "prepare" means no job submission.
 
 ## Repository Layout
@@ -88,6 +89,7 @@ The skill intentionally treats remote HPC systems as production systems.
 
 - Login nodes are for lightweight inspection, file staging, queue commands, and text checks.
 - Real compute must run through the scheduler on compute nodes.
+- External resources, models, datasets, repositories, and packages should be fetched locally first, verified, then uploaded to the exact remote target. Do not assume HPC nodes can access the internet.
 - Destructive actions require an exact user request.
 - Existing templates should be copied and minimally edited rather than rewritten from scratch.
 - Scheduler-generated files and logs should be kept for diagnosis.

@@ -13,6 +13,7 @@ For concrete CPU/GPU wrapper snippets, scheduler-specific fragments, and resourc
 
 - Preserve the exact remote path named by the user. Do not broaden work to a nearby parent directory unless explicitly asked.
 - On shared-account HPC systems, the login user's home directory may contain multiple members' workspaces. Before creating, syncing, deleting, or submitting anything under such a home tree, confirm the user's own root directory or use an exact user-provided path. Do not infer ownership from nearby directory names.
+- Assume HPC login and compute nodes may have no external internet access. When resources, models, datasets, repositories, or packages must be downloaded, download them locally first, verify them, then upload or sync them to the exact remote target. Do not run `wget`, `curl`, `git clone`, `pip install`, or similar network fetches on the HPC unless the user explicitly says the cluster has network access and approves that action.
 - Never run heavy compute, material screening, DFT, ML inference, data conversion over many files, or benchmark loops on a login node.
 - Use the login node only for lightweight inspection, directory creation, small file sync, queue submission, queue status, and small text checks.
 - If a test requires actual compute, submit a tiny batch job to a compute node.
