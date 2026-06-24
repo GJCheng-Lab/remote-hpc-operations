@@ -1,0 +1,4 @@
+interface:
+  display_name: "Remote HPC Operations"
+  short_description: "Guardrails for remote HPC job work"
+  default_prompt: "Use $remote-hpc-operations to prepare and submit a remote HPC job safely."
