@@ -9,6 +9,7 @@ This repository contains only the skill package. It does not contain cluster cre
 - Preserve exact remote paths and avoid broad scans over large shared filesystems.
 - Keep heavy compute off login nodes; use compute-node smoke jobs for real tests.
 - Adapt user-provided `subcpujob.sh` and `subgpujob.sh` templates with minimal edits.
+- Keep each task directory self-contained by default: submission wrapper, inputs, logs, generated scheduler script, and outputs stay together.
 - Support Slurm, PBS/Torque, and LSF without assuming a scheduler from the hostname.
 - Probe CPU/GPU resources through lightweight scheduler commands.
 - Handle shared-account HPC environments where several members use one login account.
@@ -83,6 +84,24 @@ Codex works best when the request includes:
 - Whether the task is preparation, smoke testing, full submission, progress checking, or cleanup.
 - Whether the login account is shared and what subdirectory belongs to the user.
 
+## Default HPC Task Layout
+
+By default, prepare remote jobs as self-contained task directories:
+
+```text
+run_root/
+  task_A/
+    subcpujob.sh
+    input files
+    run outputs
+  task_B/
+    subgpujob.sh
+    input files
+    run outputs
+```
+
+Submit from inside each task directory, for example `cd task_A && bash subcpujob.sh`. Results should remain in that current task directory unless the user explicitly names another output root.
+
 ## Safety Model
 
 The skill intentionally treats remote HPC systems as production systems.
@@ -92,6 +111,7 @@ The skill intentionally treats remote HPC systems as production systems.
 - External resources, models, datasets, repositories, and packages should be fetched locally first, verified, then uploaded to the exact remote target. Do not assume HPC nodes can access the internet.
 - Destructive actions require an exact user request.
 - Existing templates should be copied and minimally edited rather than rewritten from scratch.
+- Default job outputs should stay under the current task directory, not a parent-level `outputs/` or `results/` tree, unless the user requests that layout.
 - Scheduler-generated files and logs should be kept for diagnosis.
 - A task described as "prepare" must stop before submission.
 

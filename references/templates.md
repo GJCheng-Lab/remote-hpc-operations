@@ -6,11 +6,13 @@ Load this reference only when generating or adapting `subcpujob.sh`, `subgpujob.
 
 1. Prefer a user-provided `subcpujob.sh` or `subgpujob.sh`.
 2. Preserve scheduler directives, module loads, conda activation, account/partition names, and site environment variables.
-3. Edit only run root, job name, resource counts, task list, and command body unless the user asks for broader changes.
-4. Keep generated scheduler files such as `SUB_00.sh` next to the wrapper unless the template does otherwise.
-5. Escape heredoc variables that must expand inside the scheduler job: `\$ROOT`, `\${PYTHONPATH:-}`, `\$SLURM_JOB_ID`, `\$CUDA_VISIBLE_DEVICES`.
-6. Run `bash -n subcpujob_00.sh` or `bash -n subgpujob_00.sh` locally or remotely as a syntax check.
-7. If the request is "prepare", stop after staging and checks. Submit only when the user asks to submit or run.
+3. Put the wrapper in the same directory as the task inputs and outputs by default, for example `task_A/subcpujob.sh`.
+4. Submit from that task directory, for example `cd task_A && bash subcpujob.sh`; keep scheduler stdout/stderr and results under that directory unless the user specifies another output root.
+5. Edit only task directory, job name, resource counts, task list, and command body unless the user asks for broader changes.
+6. Keep generated scheduler files such as `SUB.sh` or `SUB_00.sh` next to the wrapper unless the template does otherwise.
+7. Escape heredoc variables that must expand inside the scheduler job: `\$TASK_DIR`, `\${PYTHONPATH:-}`, `\$SLURM_JOB_ID`, `\$CUDA_VISIBLE_DEVICES`.
+8. Run `bash -n subcpujob.sh` or `bash -n subgpujob.sh` locally or remotely as a syntax check.
+9. If the request is "prepare", stop after staging and checks. Submit only when the user asks to submit or run.
 
 ## Scheduler-Neutral Wrapper Skeleton
 
@@ -20,7 +22,7 @@ Use this as the outer shape when no template exists. Fill `submit_cmd` and sched
 #!/bin/bash
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="/absolute/remote/run_root"
+TASK_DIR="$script_dir"
 
 node=1
 ncore=8
@@ -28,7 +30,7 @@ usetime=120
 jobname="JOB_00"
 submit_cmd="sbatch"   # or qsub, bsub, etc.
 
-subScript="$script_dir/SUB_00.sh"
+subScript="$TASK_DIR/SUB.sh"
 cat >$subScript <<EOF
 #!/bin/bash
 
@@ -36,15 +38,12 @@ cat >$subScript <<EOF
 
 set -euo pipefail
 
-ROOT="$ROOT"
+TASK_DIR="$TASK_DIR"
 
 # modules / conda activation go here
 
-cd "\$ROOT"
-python -u workflow/run_task.py \\
-  --root "\$ROOT" \\
-  --task workflow/work_list/task_00.list \\
-  --job-id job_00
+cd "\$TASK_DIR"
+python -u run_task.py
 
 EOF
 

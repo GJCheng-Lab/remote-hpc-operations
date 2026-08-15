@@ -35,28 +35,31 @@ For concrete CPU/GPU wrapper snippets, scheduler-specific fragments, and resourc
 ## Filesystem Rules
 
 - Treat remote path ownership as part of the safety boundary. If the account or home directory appears shared, first ask which subdirectory is the user's root, or limit all work to the exact path already supplied by the user.
-- Work in a single remote run root. A good layout is:
+- Keep each task self-contained by default. The submission wrapper, task input files, runtime logs, generated scheduler script, and outputs should live in the same task directory unless the user explicitly requests a shared output tree.
+- Submit a task from its own directory. For example, use `cd task_A && bash subcpujob.sh` or `cd task_A && bash subgpujob.sh`; do not submit from a parent directory while relying on relative paths inside a child task.
+- Default outputs should be written only under the current task directory. Do not redirect results to a central `outputs/`, `results/`, or parent-level directory unless the user specifies that layout.
+- Work in a single remote run root. A good default layout is:
 
 ```text
 run_root/
   README.md
   resources.json
-  submit_all_jobs.sh
-  workflow/
-    work_list/
-      task_00.list
-      subcpujob_00.sh
-      subgpujob_00.sh
-  outputs/
-    00001_material/
-      input files
-      run outputs
-      intermediate subdirectories
+  submit_all_jobs.sh       # loops over task_* directories and submits inside each one
+  task_A/
+    subcpujob.sh           # or subgpujob.sh
+    input files
+    run outputs
+    intermediate subdirectories
+  task_B/
+    subcpujob.sh
+    input files
+    run outputs
+    intermediate subdirectories
 ```
 
-- Put task lists and submission wrappers under `workflow/work_list/`.
-- Put per-material inputs, logs, intermediate files, and outputs under that material's own directory.
-- Keep generated scheduler scripts such as `SUB_00.sh` next to their wrapper unless the user's template does otherwise.
+- Put task lists inside the task directory if a task needs one.
+- Put per-material inputs, logs, intermediate files, and outputs under that material's own task directory.
+- Keep generated scheduler scripts such as `SUB.sh` or `SUB_00.sh` next to their wrapper unless the user's template does otherwise.
 - Use per-job summary files, for example `job_00.summary.csv/jsonl`, so partial progress survives failures.
 
 ## Submission Wrapper Pattern
@@ -68,6 +71,7 @@ Template adaptation rules:
 - Copy the template first, then make the smallest needed edits.
 - Change only job name, run root, task list, resource counts, and command body unless the user asks for more.
 - Preserve scheduler directives, module loads, conda activation, queue/partition/account fields, and site-specific environment variables.
+- Keep wrapper-local relative paths relative to the task directory. The scheduler job should `cd` to that same directory before running the workload.
 - Run local shell syntax checks such as `bash -n` on generated wrappers when possible.
 - Use dry-run or generated-script inspection before submission.
 
@@ -77,7 +81,7 @@ When generating a wrapper from scratch, use this shape and adjust scheduler dire
 #!/bin/bash
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="/absolute/remote/run_root"
+TASK_DIR="$script_dir"
 
 partition="queue-or-partition"
 node=1
@@ -86,7 +90,7 @@ usetime=120
 jobname="JOB_00"
 submit_cmd="scheduler-submit-command"
 
-subScript="$script_dir/SUB_00.sh"
+subScript="$TASK_DIR/SUB.sh"
 cat >$subScript <<EOF
 #!/bin/bash
 
@@ -94,15 +98,12 @@ cat >$subScript <<EOF
 
 set -euo pipefail
 
-ROOT="$ROOT"
+TASK_DIR="$TASK_DIR"
 
 # modules / conda activation here
 
-cd "\$ROOT"
-python -u workflow/run_task.py \\
-  --root "\$ROOT" \\
-  --task workflow/work_list/task_00.list \\
-  --job-id job_00
+cd "\$TASK_DIR"
+python -u run_task.py
 
 EOF
 
@@ -113,7 +114,7 @@ if [ $errcode -eq 0 ]; then
 fi
 ```
 
-Inside the heredoc, escape variables that must remain for runtime expansion, such as `\$ROOT`, `\${PYTHONPATH:-}`, and `\$SLURM_JOB_ID`. Do not escape values that should be substituted while generating the scheduler script.
+Inside the heredoc, escape variables that must remain for runtime expansion, such as `\$TASK_DIR`, `\${PYTHONPATH:-}`, and `\$SLURM_JOB_ID`. Do not escape values that should be substituted while generating the scheduler script.
 
 ## Scheduler Independence
 
